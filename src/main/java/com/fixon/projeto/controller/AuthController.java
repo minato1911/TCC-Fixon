@@ -1,0 +1,49 @@
+package com.fixon.projeto.controller;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.fixon.projeto.dto.LoginRequest;
+import com.fixon.projeto.dto.LoginResponse;
+import com.fixon.projeto.config.AuthInterceptor;
+import com.fixon.projeto.dto.AuthUser;
+import com.fixon.projeto.service.AuthService;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    private final AuthService authService;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    @PostMapping("/login")
+    public LoginResponse login(@RequestBody LoginRequest request, HttpSession session) {
+        LoginResponse response = authService.login(request);
+        session.setAttribute(AuthInterceptor.SESSION_USER,
+                new AuthUser(response.id(), response.nome(), response.email(), response.perfil()));
+        return response;
+    }
+
+    @PostMapping("/logout")
+    public void logout(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<String> erroValidacao(IllegalArgumentException ex) {
+        return ResponseEntity.badRequest().body(ex.getMessage());
+    }
+}
